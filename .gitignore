@@ -1,7 +1,24 @@
+# Google OAuth & gargle token caches (never commit)
 .httr-oauth
+.secrets/
+*.token.rds
+
+# R & RStudio session files
 .Rproj
+*.Rproj
 *.history
 .Rhistory
-.DS_Store
+.RData
+.Ruserdata
 .Rproj.user
 .Rproj.user/**
+
+# R package build & check artifacts
+*.tar.gz
+/*.Rcheck/
+src/*.o
+src/*.so
+src/*.dll
+
+# OS clutter
+.DS_Store

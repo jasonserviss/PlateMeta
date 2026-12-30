@@ -4,7 +4,7 @@
 #'
 #' Handles R import of Google Drive based metadata for the Enge lab
 #'
-#' @name EngeMetadata
+#' @name PlateMeta
 #' @docType package
 #' @author Author: Jason T. Serviss
 #' @keywords package

@@ -19,7 +19,7 @@ test_that("check that .resolve works with nothing to resolve", {
   keys1 <- .processKeys(colnames(bind1))
   
   #expected
-  expected <- data.frame()
+  expected <- tibble()
   
   #output
   output <- map_dfc(keys1,  ~.resolve(bind1, .x))
@@ -141,7 +141,7 @@ test_that("check that resolvePlateMeta outputs the expected result", {
 })
 
 test_that("check that getPlateMeta outputs the expected result", {
-  p <- system.file("testdata/test1.xlsx", package = "EngeMetadata")
+  p <- system.file("testdata/test1.xlsx", package = "PlateMeta")
   output <- getPlateMeta(
     plate = "test1", path = p, verbose = FALSE,
     safe = FALSE, local = TRUE
@@ -153,8 +153,8 @@ test_that("check that getPlateMeta outputs the expected result", {
 })
 
 test_that("check that .safe2 errors when expected", {
-  p <- system.file("testdata/test1.xlsx", package = "EngeMetadata")
+  p <- system.file("testdata/test1.xlsx", package = "PlateMeta")
   expect_silent(.safe2(p))
-  p <- system.file("testdata/test2.xlsx", package = "EngeMetadata")
+  p <- system.file("testdata/test2.xlsx", package = "PlateMeta")
   expect_error(.safe2(p))
 })
