@@ -149,3 +149,64 @@ test_that("check that getPlateMeta outputs the expected result", {
   expect_identical(length(output), 3L)
 })
 
+test_that("live Google Sheets integration works with cached token", {
+  skip_on_cran()
+  skip_if_offline()
+  
+  # testthat runs with working directory set to tests/testthat/
+  secrets_dir <- if (dir.exists(".secrets")) {
+    ".secrets"
+  } else if (dir.exists("../../.secrets")) {
+    "../../.secrets"
+  } else {
+    ""
+  }
+  skip_if_not(
+    nzchar(secrets_dir) && length(list.files(secrets_dir)) > 0,
+    message = "No cached OAuth token found in .secrets/"
+  )
+  
+  # Authenticate googledrive and share the token with googlesheets4
+  googledrive::drive_auth(cache = secrets_dir, email = TRUE)
+  googlesheets4::gs4_auth(token = googledrive::drive_token())
+  
+  skip_if_not(googledrive::drive_has_token(), "googledrive token unavailable")
+  skip_if_not(googlesheets4::gs4_has_token(), "googlesheets4 token unavailable")
+  
+  # Locate the example Google Drive folder and find a spreadsheet inside it
+  folder <- googledrive::drive_get("Sorted.cell.line.multiplets_SCM")
+  skip_if(nrow(folder) == 0, "Example Drive folder not found")
+  
+  sheets_in_folder <- googledrive::drive_ls(
+    folder,
+    type = "spreadsheet"
+  )
+  skip_if(nrow(sheets_in_folder) == 0, "No Google Sheets found in example folder")
+  
+  example_plate <- sheets_in_folder$name[[1]]
+  
+  # Test getPlateMeta() using both plate and path
+  raw_meta <- getPlateMeta(
+    plate = example_plate,
+    path = "Sorted.cell.line.multiplets_SCM",
+    verbose = FALSE,
+    local = FALSE
+  )
+  
+  expect_type(raw_meta, "list")
+  expect_named(raw_meta, c("Wells", "Columns", "Plate"))
+  expect_s3_class(raw_meta$Wells, "tbl_df")
+  expect_s3_class(raw_meta$Columns, "tbl_df")
+  expect_s3_class(raw_meta$Plate, "tbl_df")
+  
+  # Test full metadata() pipeline
+  resolved_meta <- metadata(
+    plate = example_plate,
+    path = "Sorted.cell.line.multiplets_SCM",
+    verbose = FALSE,
+    local = FALSE
+  )
+  
+  expect_s3_class(resolved_meta, "tbl_df")
+  expect_gt(nrow(resolved_meta), 0)
+})
