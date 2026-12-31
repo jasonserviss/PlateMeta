@@ -9,7 +9,6 @@ Authors@R: c(
 Description: Imports, validates, and resolves structured experimental metadata for high-throughput plate-based assays (such as RNA-seq, scRNA-seq, ChIP-seq, and DNA-seq) from Google Sheets, Google Drive, or local Excel workbooks into R.
 Imports:
     dplyr (>= 1.0.0),
-    gargle (>= 1.5.0),
     googledrive (>= 2.1.0),
     googlesheets4 (>= 1.1.0),
     lubridate (>= 1.7.4),

@@ -16,6 +16,7 @@ importFrom(googledrive,
   drive_download,
   drive_ls
 )
+importFrom(googlesheets4,read_sheet)
 importFrom(lubridate,ymd)
 importFrom(purrr,
   map,

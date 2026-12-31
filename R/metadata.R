@@ -20,7 +20,7 @@ NULL
 
 metadata <- function(
   plate,
-  path = 'data/package_testing/',
+  path = NULL,
   local = FALSE
 ){
   meta <- getPlateMeta(plate, path, local)
@@ -46,6 +46,7 @@ metadata <- function(
 #' @author Jason Serviss
 NULL
 #' @importFrom googledrive drive_download
+#' @importFrom googlesheets4 read_sheet
 #' @importFrom purrr map
 #' @importFrom readxl read_excel
 #' @importFrom tidyr spread
@@ -53,12 +54,18 @@ NULL
 #' @importFrom rlang .data
 
 getPlateMeta <- function(
-  plate, path = 'data/package_testing/', local = FALSE
+  plate, path = NULL, local = FALSE
 ){
   
   #download plate data
   if(local) {
-    dest <- file.path(path, paste(plate, "xlsx", sep = "."))
+    if (file.exists(plate)) {
+      dest <- plate
+    } else if (is.null(path)) {
+      dest <- paste0(plate, ".xlsx")
+    } else {
+      dest <- file.path(path, paste0(plate, ".xlsx"))
+    }
     sheets <- .read("xlsx", dest)
   } else {
     loc <- .safe1(plate, path)
@@ -154,7 +161,7 @@ NULL
   ls <- googledrive::drive_ls(path = path)
   files <- dplyr::pull(ls, "name")
   if(!any(grepl(plate, files))) stop(paste0(plate, " not found on Google Drive."))
-  dplyr::filter(ls, stringr::str_detect("name", plate))
+  dplyr::filter(ls, stringr::str_detect(.data$name, plate))
 }
 
 #' .datesFormat

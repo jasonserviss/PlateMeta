@@ -1,3 +1,8 @@
 ^.*\.Rproj$
 ^\.Rproj\.user$
 ^\.httr-oauth$
+
+^\.ai-workflow$
+^\.secrets$
+^README\.Rmd$
+^codecov\.yml$

@@ -54,15 +54,15 @@ test_that("check that .resolve works with something to resolve", {
   output.oc <- table(output$other_condition, useNA = "ifany")
   
   #test
-  expect_identical(unname(output.sc["mult"]), expected.sc.mult)
+  expect_identical(unname(output.sc["Multiplet"]), expected.sc.mult)
   expect_identical(unname(output.sc["new"]), expected.sc.new)
-  expect_identical(unname(output.sc["sng"]), expected.sc.sng)
+  expect_identical(unname(output.sc["Singlet"]), expected.sc.sng)
   expect_identical(unname(output.sc[is.na(names(output.sc))]), expected.sc.NA)
   
   expect_identical(unname(output.oc["X"]), expected.oc.X)
   expect_identical(unname(output.oc["Y"]), expected.oc.Y)
   expect_identical(unname(output.oc["Z"]), expected.oc.Z)
-  expect_identical(unname(output.oc[is.na(names(output.oc))]), expected.oc.NA)
+  expect_identical(unname(output.oc[is.na(names(output.sc))]), expected.oc.NA)
   
   expect_identical(.resolve(bind2, list()), bind2)
 })

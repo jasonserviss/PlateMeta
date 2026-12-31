@@ -1,4 +1,4 @@
 library(testthat)
-library(EngeMetadata)
+library(PlateMeta)
 
-test_check("EngeMetadata")
+test_check("PlateMeta")
