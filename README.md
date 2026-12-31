@@ -5,6 +5,14 @@ Jason T. Serviss
 
 <!-- README.md is generated from README.Rmd. Please edit that file -->
 
+<!-- badges: start -->
+
+[![R-CMD-check](https://github.com/jasonserviss/PlateMeta/actions/workflows/R-CMD-check.yaml/badge.svg)](https://github.com/jasonserviss/PlateMeta/actions/workflows/R-CMD-check.yaml)
+
+[![Codecov test
+coverage](https://codecov.io/gh/jasonserviss/PlateMeta/graph/badge.svg)](https://app.codecov.io/gh/jasonserviss/PlateMeta)
+<!-- badges: end -->
+
 `PlateMeta` parses, validates, and resolves plate-based metadata for
 high-throughput genomics assays (including RNA-seq, scRNA-seq, ChIP-seq,
 and DNA-seq). It reads 3-sheet plate layouts from Google Drive / Google

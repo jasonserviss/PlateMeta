@@ -6,3 +6,4 @@
 ^\.secrets$
 ^README\.Rmd$
 ^codecov\.yml$
+^\.github$
