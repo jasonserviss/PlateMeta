@@ -8,6 +8,8 @@
 Must correspond to a file name in the path argument.}
 
 \item{path}{Character; The location of the plate metadata on Google Drive.}
+
+\item{local}{Logical; for internal use.}
 }
 \value{
 A tibble with the metadata specified in the file.

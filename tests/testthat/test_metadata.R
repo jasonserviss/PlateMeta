@@ -54,15 +54,15 @@ test_that("check that .resolve works with something to resolve", {
   output.oc <- table(output$other_condition, useNA = "ifany")
   
   #test
-  expect_identical(unname(output.sc[1]), expected.sc.mult)
-  expect_identical(unname(output.sc[2]), expected.sc.new)
-  expect_identical(unname(output.sc[3]), expected.sc.sng)
-  expect_identical(unname(output.sc[4]), expected.sc.NA)
+  expect_identical(unname(output.sc["mult"]), expected.sc.mult)
+  expect_identical(unname(output.sc["new"]), expected.sc.new)
+  expect_identical(unname(output.sc["sng"]), expected.sc.sng)
+  expect_identical(unname(output.sc[is.na(names(output.sc))]), expected.sc.NA)
   
-  expect_identical(unname(output.oc[1]), expected.oc.X)
-  expect_identical(unname(output.oc[2]), expected.oc.Y)
-  expect_identical(unname(output.oc[3]), expected.oc.Z)
-  expect_identical(unname(output.oc[4]), expected.oc.NA)
+  expect_identical(unname(output.oc["X"]), expected.oc.X)
+  expect_identical(unname(output.oc["Y"]), expected.oc.Y)
+  expect_identical(unname(output.oc["Z"]), expected.oc.Z)
+  expect_identical(unname(output.oc[is.na(names(output.oc))]), expected.oc.NA)
   
   expect_identical(.resolve(bind2, list()), bind2)
 })
@@ -142,7 +142,6 @@ test_that("check that resolvePlateMeta outputs the expected result", {
 
 test_that("check that getPlateMeta outputs the expected result", {
   p <- system.file("testdata", package = "PlateMeta", mustWork = TRUE)
-  print(p)
   output <- getPlateMeta(plate = "test1", path = p, local = TRUE)
   expect_is(output, "list")
   expect_identical(unique(names(output)), "test1")

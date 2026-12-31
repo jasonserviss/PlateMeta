@@ -8,6 +8,7 @@
 #' @param plate Character; Corresponds to the plate to process metadata for.
 #' Must correspond to a file name in the path argument.
 #' @param path Character; The location of the plate metadata on Google Drive.
+#' @param local Logical; for internal use.
 #' @return A tibble with the metadata specified in the file.
 #' @author Jason Serviss
 #' @examples
@@ -19,9 +20,10 @@ NULL
 
 metadata <- function(
   plate,
-  path = 'data/package_testing/'
+  path = 'data/package_testing/',
+  local = FALSE
 ){
-  meta <- getPlateMeta(plate, path, verbose)
+  meta <- getPlateMeta(plate, path, local)
   checkMeta(meta)
   meta <- resolvePlateMeta(meta)
   return(meta)
@@ -149,9 +151,10 @@ NULL
 #' @importFrom rlang .data
 
 .safe1 <- function(plate, path) {
-  files <- dplyr::pull(googledrive::drive_ls(path = path), .data$name)
+  ls <- googledrive::drive_ls(path = path)
+  files <- dplyr::pull(ls, "name")
   if(!any(grepl(plate, files))) stop(paste0(plate, " not found on Google Drive."))
-  dplyr::filter(files, stringr::str_detect(name, plate))
+  dplyr::filter(ls, stringr::str_detect("name", plate))
 }
 
 #' .datesFormat
