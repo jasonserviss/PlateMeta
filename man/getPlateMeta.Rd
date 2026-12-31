@@ -9,8 +9,6 @@ Must correspond to a file name in the path argument.}
 
 \item{path}{Character; The location of the plate metadata on Google Drive.}
 
-\item{verbose}{Logical; Indicates if function should be verbose.}
-
 \item{safe}{Logical; for internal use.}
 
 \item{local}{Logical; for internal use.}

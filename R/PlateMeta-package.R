@@ -1,14 +1,13 @@
-#' A package for analyzing tissue spatiality in scRNAseq data.
-#'
-#' Description
-#'
-#' Handles R import of Google Drive based metadata for the Enge lab
-#'
-#' @name PlateMeta
-#' @docType package
-#' @author Author: Jason T. Serviss
-#' @keywords package
-NULL
+#' @keywords internal
+"_PACKAGE"
+
+## usethis namespace: start
+#' @importFrom rlang .data
 #' @importFrom utils globalVariables
-## quiets concerns of R CMD check re: the .'s that appear in pipelines
-if(getRversion() >= "2.15.1")  utils::globalVariables(c(".", ".data"))
+## usethis namespace: end
+NULL
+
+## Quiets concerns of R CMD check re: the .'s that appear in pipelines
+if (getRversion() >= "2.15.1") {
+  utils::globalVariables(c("."))
+}

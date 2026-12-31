@@ -10,7 +10,6 @@
 #' @param path Character; The location of the plate metadata on Google Drive.
 #' @return A tibble with the metadata specified in the file.
 #' @author Jason Serviss
-#' @author Martin Enge
 #' @examples
 #'
 #' \dontrun{metadata("test1", 'Enge_lab/GFP_mouse/Annotation/package_testing')}
@@ -20,12 +19,9 @@ NULL
 
 metadata <- function(
   plate,
-  path = 'data/package_testing/',
-  verbose = FALSE,
-  local = FALSE,
-  save.local = NULL
+  path = 'data/package_testing/'
 ){
-  meta <- getPlateMeta(plate=plate, path=path, verbose=verbose, safe=TRUE, local=local, save.local=save.local)
+  meta <- getPlateMeta(plate, path, verbose)
   checkMeta(meta)
   meta <- resolvePlateMeta(meta)
   return(meta)
@@ -41,13 +37,11 @@ metadata <- function(
 #' @param plate Character; Corresponds to the plate to process metadata for.
 #' Must correspond to a file name in the path argument.
 #' @param path Character; The location of the plate metadata on Google Drive.
-#' @param verbose Logical; Indicates if function should be verbose.
 #' @param safe Logical; for internal use.
-#' @param local Logical; for internal use. 
+#' @param local Logical; for internal use.
 #' @return List; Length 3 list with the Wells, Columns, and Plate sheets,
 #' respectivley.
 #' @author Jason Serviss
-#' @author Martin Enge
 NULL
 #' @importFrom googledrive drive_download
 #' @importFrom purrr map
@@ -57,30 +51,43 @@ NULL
 #' @importFrom rlang .data
 
 getPlateMeta <- function(
-  plate, path = 'data/package_testing/', verbose=TRUE, safe = TRUE, local = FALSE, save.local=NULL
-  ){
-  plate_id <- plate
-  if(safe) {
-      plate_id <- .safe1(plate, path)
-  }
+  plate, path = 'data/package_testing/', local = FALSE
+){
+  
   #download plate data
   if(local) {
-    p <- path
+    dest <- file.path(path, paste(plate, "xlsx", sep = "."))
+    sheets <- .read("xlsx", dest)
   } else {
-    if(!is.null(save.local)) {
-      p <- file.path(save.local, paste0(plate, ".xlsx"))
+    loc <- .safe1(plate, path)
+    mime <- loc$drive_resource[[1]]$mimeType
+    mime.bool.1 <- "application/vnd.google-apps.spreadsheet"
+    mime.bool.2 <- "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet"
+    
+    if(identical(mime, mime.bool.1)) {
+      # Native Google Sheet -> read directly with googlesheets4
+      sheets <- .read("sheets", loc)
+    } else if(identical(mime, mime.bool.2)) {
+      # Uploaded .xlsx file on Drive -> download to temp file (or save.local) & read with readxl
+      dest <- tempfile(fileext = ".xlsx")
+      googledrive::drive_download(loc, path = dest, overwrite = TRUE)
+      sheets <- .read("xlsx", dest)
     } else {
-      p <- file.path(tempdir(), paste0(plate, ".xlsx"))
+      stop("Unsupported Google Drive file type: ", mime, call. = FALSE)
     }
-    drive_download(plate_id, path = p, overwrite = TRUE, verbose = verbose)
   }
   
-  if(safe) .safe2(p)
-  
-  #read and extract data
+  #format data
   meta <- map(c("Wells", "Columns", "Plate"), function(s) {
-    d <- read_excel(path = p, sheet = s)
-    if(s == "Plate") d <- spread(d, .data$Key, .data$Value, convert = TRUE)
+    d <- sheets[s][[1]]
+    if (s == "Plate") {
+      d <- tidyr::pivot_wider(d, names_from = "Key", values_from = "Value")
+      d <- dplyr::mutate(d,
+        dplyr::across(
+          dplyr::everything(), ~ utils::type.convert(.x, as.is = TRUE)
+        )
+      )
+    }
     d
   })
   
@@ -88,6 +95,40 @@ getPlateMeta <- function(
   
   #format dates
   .datesFormat(meta)
+}
+
+#' Read Plate Metadata Sheets
+#'
+#' Internal helper that reads the three standard plate metadata worksheets
+#' (`"Wells"`, `"Columns"`, and `"Plate"`) from either a local Excel workbook
+#' or a Google Sheet.
+#'
+#' @param type Character scalar specifying the source format. Must be `"xlsx"`
+#'   for local Excel files or `"sheets"` for Google Sheets.
+#' @param dest Character scalar or Google Sheets identifier (such as a URL,
+#'   sheet ID, or [`googledrive::dribble`]) pointing to the target workbook.
+#'
+#' @return A named list of three tibbles (`Wells`, `Columns`, and `Plate`).
+#'
+#' @keywords internal
+#' @noRd
+.read <- function(type, dest) {
+  if(type == "xlsx") {
+    sheets <- list(
+      Wells   = readxl::read_excel(dest, sheet = "Wells"),
+      Columns = readxl::read_excel(dest, sheet = "Columns"),
+      Plate   = readxl::read_excel(dest, sheet = "Plate")
+    )
+  } else if(type == "sheets") {
+    sheets <- list(
+      Wells   = googlesheets4::read_sheet(dest, sheet = "Wells"),
+      Columns = googlesheets4::read_sheet(dest, sheet = "Columns"),
+      Plate   = googlesheets4::read_sheet(dest, sheet = "Plate")
+    )
+  } else {
+    stop("Unsupported type")
+  }
+  return(sheets)
 }
 
 #' .safe1
@@ -103,39 +144,14 @@ getPlateMeta <- function(
 #' @author Jason Serviss
 NULL
 #' @importFrom googledrive drive_ls
-#' @importFrom dplyr pull
+#' @importFrom dplyr pull filter
+#' @importFrom stringr str_detect
 #' @importFrom rlang .data
 
 .safe1 <- function(plate, path) {
-    files <- drive_ls(path = path)
-    correctfile <- files$name %in% plate
-    if(sum(correctfile) == 0) {
-        stop(paste0(plate, " not found on Google Drive."))
-    }
-    if(sum(correctfile) > 1) {
-        stop(paste0("Multiple files called ", plate, " found on Google Drive directory."))
-    }
-    return(files[correctfile,])
-}
-
-#' .safe2
-#'
-#' Checks that all sheets are present before loading the file.
-#'
-#' @name .safe2
-#' @keywords internal
-#' @rdname dot-safe2
-#' @param path Character; The location of the plate metadata locally.
-#' @author Jason Serviss
-NULL
-#' @importFrom readxl excel_sheets
-
-.safe2 <- function(path) {
-  if(!all(c("Plate", "Columns", "Wells") %in% excel_sheets(path))) {
-    s <- c("Plate", "Columns", "Wells")
-    missing <- s[which(!s %in% excel_sheets(path))]
-    stop(paste0(missing, " is not present in the sheets of plate ", path))
-  }
+  files <- dplyr::pull(googledrive::drive_ls(path = path), .data$name)
+  if(!any(grepl(plate, files))) stop(paste0(plate, " not found on Google Drive."))
+  dplyr::filter(files, stringr::str_detect(name, plate))
 }
 
 #' .datesFormat
@@ -157,12 +173,12 @@ NULL
 
 .datesFormat <- function(meta) {
   dateCols <- map(meta, function(d) {
-    colnames(d)[str_detect(colnames(d), "date")]
+    colnames(d)[stringr::str_detect(colnames(d), "date")]
   })
   
-  map2(meta, dateCols, function(x, y) {
+  purrr::map2(meta, dateCols, function(x, y) {
     if(length(y) == 0) {x} else {
-      mutate(x, !! y := ymd(!! dplyr::sym(y)))
+      dplyr::mutate(x, !! y := lubridate::ymd(!! dplyr::sym(y)))
     }
   })
 }
@@ -180,6 +196,7 @@ NULL
 #' @author Jason Serviss
 NULL
 #' @importFrom rlang .data
+#' @importFrom dplyr pull
 
 checkMeta <- function(meta) {
   #check that unique_key exists
@@ -187,7 +204,7 @@ checkMeta <- function(meta) {
     stop("unique_key key is missing from Plate sheet.")
   }
   #check that file name matches unique key
-  if(unique(names(meta)) != pull(meta[[3]], .data$unique_key)) {
+  if(unique(names(meta)) != dplyr::pull(meta[[3]], .data$unique_key)) {
     stop("File name and unique_key do not match.")
   }
   #check that the wells_in_plate variable is present in the Plate sheet
@@ -195,24 +212,24 @@ checkMeta <- function(meta) {
     stop("wells_in_plate key missing from Plate sheet")
   }
   #check that wells_in_plate is numeric
-  if(!is.numeric(pull(meta[[3]], .data$wells_in_plate))) {
+  if(!is.numeric(dplyr::pull(meta[[3]], .data$wells_in_plate))) {
     stop("wells_in_plate key must equal 384 or 96 or be the number of samples")
   }
   
   #Only run column and well checks when the layout is 384 or 96
-  wells <- pull(meta[[3]], .data$wells_in_plate)
+  wells <- dplyr::pull(meta[[3]], .data$wells_in_plate)
   if(wells %in% c(384, 96)) {
     #check that the Column key in the Columns sheet is present.
     if(!"Column" %in% colnames(meta[[2]])) {
       stop("The Column key in the Columns sheet is missing.")
     }
     #check that the Column key in the Columns sheet is correct.
-    wells <- pull(meta[[3]], .data$wells_in_plate)
+    wells <- dplyr::pull(meta[[3]], .data$wells_in_plate)
     if(!identical(unique(.layout(wells)$Column), meta[[2]]$Column)) {
       mess <- paste0(
-        "The Column key in the Columns sheet is malformated. ", 
+        "The Column key in the Columns sheet is malformated. ",
         "The plate format is: ", wells,
-        " so Column should contain: ", 
+        " so Column should contain: ",
         paste(unique(.layout(wells)$Column), collapse = ", ")
       )
       stop(mess)
@@ -224,7 +241,7 @@ checkMeta <- function(meta) {
     #check that the Wells key in the Wells sheet is correct.
     if(!identical(.layout(wells)$Well, meta[[1]]$Well)) {
       mess <- paste0(
-        "The Well key in the Wells sheet is malformated. ", 
+        "The Well key in the Wells sheet is malformated. ",
         "The plate format is ", wells,
         " so Well should contain: ", paste(.layout(wells)$Well, collapse = ", ")
       )
@@ -254,7 +271,7 @@ NULL
 resolvePlateMeta <- function(meta) {
   
   #layout plate
-  wells <- pull(meta[[3]], .data$wells_in_plate)
+  wells <- dplyr::pull(meta[[3]], .data$wells_in_plate)
   if(!wells %in% c(384, 96)) {
     ns <- .handleNonstandardLayout(meta, wells)
     return(ns)
@@ -262,31 +279,25 @@ resolvePlateMeta <- function(meta) {
   layout <- .layout(wells)
 
   #Add plate data to layout
-  base <- layout
-  newmeta <- map_dfr(1:nrow(layout), function(x) meta[[3]])
-  if(length(newmeta) != 0) {
-    base <- bind_cols(base, newmeta)
-  }
-
+  base <- dplyr::cross_join(layout, meta[[3]])
+  
   #resolve Plate and Column prescedence
-  bind1 <- full_join(base, meta[[2]], by = "Column")
+  bind1 <- dplyr::full_join(base, meta[[2]], by = "Column")
   keys1 <- .processKeys(colnames(bind1))
-  add1 <- map_dfc(keys1,  ~.resolve(bind1, .x))
-  full1 <- bind1
-  if(length(add1) != 0) {
-    full1 <- bind_cols(bind1, add1)
+  if(!length(keys1) == 0) {
+    add1 <- purrr::map_dfc(keys1,  ~.resolve(bind1, .x))
+    full1 <- dplyr::bind_cols(bind1, add1)
+  } else {
+    full1 <- bind1
   }
-  resolved1 <- select(full1, -(dplyr::matches("\\.[x-y]")))
+  resolved1 <- dplyr::select(full1, -(dplyr::matches("\\.[x-y]")))
 
   #resolve Well and combined Plate and Column prescedence
-  bind2 <- full_join(resolved1, meta[[1]], by = "Well")
+  bind2 <- dplyr::full_join(resolved1, meta[[1]], by = "Well")
   keys2 <- .processKeys(colnames(bind2))
-  add2 <- map_dfc(keys2,  ~.resolve(bind2, .x))
-  full2 <- bind2
-  if(length(add2) != 0) {
-    full2 <- bind_cols(bind2, add2)
-  }
-  out <- select(full2, -(dplyr::matches("\\.[x-y]")))
+  add2 <- purrr::map_dfc(keys2,  ~.resolve(bind2, .x))
+  full2 <- dplyr::bind_cols(bind2, add2)
+  out <- dplyr::select(full2, -(dplyr::matches("\\.[x-y]")))
   
   return(out)
 }
@@ -316,7 +327,7 @@ NULL
 #' @importFrom stringr str_replace
 
 .processKeys <- function(keys) {
-  kp <- str_replace(keys, "(.*)\\.[x-y]", "\\1")
+  kp <- stringr::str_replace(keys, "(.*)\\.[x-y]", "\\1")
   kp[duplicated(kp)]
 }
 
@@ -340,22 +351,21 @@ NULL
 #' @importFrom tidyr unnest
 
 .resolve <- function(data, key) {
-  if(length(key) == 0) return(data)
+  if (length(key) == 0) return(data)
 
-  key.x <- paste0(key, ".x"); key.y <- paste0(key, ".y")
-  key.x.sym <- sym(key.x); key.y.sym <- sym(key.y)
+  key.x <- paste0(key, ".x")
+  key.y <- paste0(key, ".y")
 
-  if(!all(c(key.x, key.y) %in% colnames(data))) {
+  if (!all(c(key.x, key.y) %in% colnames(data))) {
     stop("Keys missing from the data.")
   }
 
   data %>%
-    select(key.x, key.y) %>%
-    mutate(!! key := map2(!! key.y.sym, !! key.x.sym, function(y, x) {
-      replace(y, is.na(y), x)
-    })) %>%
-    select(-key.x, -key.y) %>%
-    unnest(cols=key)
+    dplyr::select(dplyr::all_of(c(key.x, key.y))) %>%
+    dplyr::mutate(
+      !!key := dplyr::coalesce(.data[[key.y]], .data[[key.x]])
+    ) %>%
+    dplyr::select(-dplyr::all_of(c(key.x, key.y)))
 }
 
 #' .layout
@@ -368,7 +378,7 @@ NULL
 #' @return A tibble with the plate layout.
 #' @author Jason Serviss
 NULL
-#' @importFrom tibble tibble is_tibble
+#' @importFrom tibble tibble
 
 .layout <- function(format) {
   Row <- NULL; Column <- NULL; Well <- NULL
@@ -381,7 +391,7 @@ NULL
     c <- c(paste0("0", 1:9), 10:12)
   }
 
-  tibble(
+  tibble::tibble(
     Row = rep(r, each = length(c)),
     Column = rep(c, length(r)),
     Well = paste0(Row, Column)
